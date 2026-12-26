@@ -72,10 +72,6 @@ The API works on Cloudflare's free plan. See the steps in [`api/README.md`](api/
 
 The APK is built with Expo (EAS). See the steps in [`app/README.md`](app/README.md#building-the-apk).
 
-## Older version
-
-This [demo video](https://drive.google.com/file/d/10OKeSHLMlXPyfaHLYxBGllhsxfGG7vdy/view?usp=sharing) shows the app before it was rebuilt.
-
 ## Credits and inspiration
 
 This project wouldn't exist without these. Thank you!
