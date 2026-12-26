@@ -49,9 +49,9 @@
         {
           "android": {
             "buildArchs": [
-              "arm64-v8a",
-              "armeabi-v7a"
+              "arm64-v8a"
             ],
+            "useLegacyPackaging": true,
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true
           }
@@ -69,8 +69,9 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "65e56b69-ead6-4b61-9122-a4c7f16b8fdc"
+        "projectId": "996f4d6a-673e-4cb1-9a37-1f816040bb57"
       }
-    }
+    },
+    "owner": "tejasnasre"
   }
 }

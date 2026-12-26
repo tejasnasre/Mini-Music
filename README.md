@@ -1,209 +1,102 @@
-# Mini Music App
+# Mini Music
 
-This repository contains the source code for the Mini Music App, a streaming application with a React Native frontend and a Node.js (Bun) backend.
+A music app for Android and iOS, built with React Native and Expo, with its own small API. It's a learning project.
 
-## Builds & Demos
+> [!IMPORTANT]
+> This project is for **educational purposes only** and isn't for commercial use. It uses an **unofficial** JioSaavn API and isn't affiliated with JioSaavn. Please read the [disclaimer](#disclaimer) before using it.
 
-- [**Download the latest Android build from Expo**](https://expo.dev/accounts/tejasnasre/projects/mini-music/builds/8e3953b9-1576-4817-8e7a-f2f224e699b9) (or from [**GitHub Releases**](https://github.com/tejasnasre/Mini-Music-App/releases/download/apk/application-8e3953b9-1576-4817-8e7a-f2f224e699b9))
-- [**Watch the demo video**](https://drive.google.com/file/d/10OKeSHLMlXPyfaHLYxBGllhsxfGG7vdy/view?usp=sharing)
+## Screenshots
 
-## Getting Started
+| Home | Search | Player |
+| :---: | :---: | :---: |
+| <img src="screenshots/home.jpg" width="250" alt="Home screen with languages, recent songs, top artists and trending music" /> | <img src="screenshots/search.jpg" width="250" alt="Search results with tabs for songs, albums, artists and playlists" /> | <img src="screenshots/player.jpg" width="250" alt="Music player showing the cover and playback controls" /> |
 
-Follow these instructions to get the project up and running on your local machine for development and testing purposes.
+| Artist | Playlist | Settings |
+| :---: | :---: | :---: |
+| <img src="screenshots/artist.jpg" width="250" alt="Artist page with popular songs" /> | <img src="screenshots/playlist.jpg" width="250" alt="Playlist page with its songs" /> | <img src="screenshots/settings.jpg" width="250" alt="Settings for playback and downloads" /> |
 
-### Prerequisites
+## Features
 
-Before you begin, ensure you have the following installed:
+- Charts and new releases in the languages you choose
+- Search for songs, albums, artists and playlists
+- Lyrics that follow the song
+- A queue that can add similar songs when it runs low
+- Favorites, your own playlists and recently played songs
+- Offline listening
 
-- [Node.js](https://nodejs.org/) (LTS version recommended)
-- [Bun](https://bun.sh/) - A fast JavaScript all-in-one toolkit.
+## Project structure
 
-### Installation & Running the Project
+| Folder | What it is |
+| --- | --- |
+| [`app/`](app) | The mobile app: Expo, Expo Router, Uniwind, HeroUI Native and Zustand |
+| [`api/`](api) | The API: Hono and TypeScript, for Cloudflare Workers, Docker or Bun |
 
-The project is split into two main parts: the `app` (frontend) and the `backend`. You will need to run them in separate terminal windows.
+## Getting started
 
----
+You need [Bun](https://bun.sh/), [Node.js](https://nodejs.org/) (LTS), and Android Studio or Xcode to build the app.
 
-### 1. Backend Setup
-
-The backend is a Node.js server built with Express and Bun. It serves the API for tracks, artists, and streaming content.
-
-1.  **Navigate to the backend directory:**
-
-    ```bash
-    cd backend
-    ```
-
-2.  **Install dependencies:**
-
-    ```bash
-    bun install
-    ```
-
-3.  **Run the development server:**
-    ```bash
-    bun run dev
-    ```
-
-The backend server will start, and you should see output indicating it's running, typically on `http://localhost:3000`.
-
----
-
-### 2. Frontend (App) Setup
-
-The frontend is a React Native application built with Expo.
-
-1.  **Navigate to the app directory:**
-
-    ```bash
-    cd app
-    ```
-
-2.  **Install dependencies:**
-
-    ```bash
-    bun install
-    ```
-
-3.  **Run the application:**
-    You can run the app on Android, iOS, or in a web browser.
-    - **For Android:**
-
-      ```bash
-      bun run android
-      ```
-
-    - **For iOS:**
-
-      ```bash
-      bun run ios
-      ```
-
-    - **For Web:**
-      ```bash
-      bun run web
-      ```
-
-The Android and iOS commands build a **development build** (`expo-dev-client`) and install it. Expo Go doesn't work, because the music player and storage use native code.
-
-After that first build, starting the development server is enough:
+### 1. Run the API
 
 ```bash
-bun start
+cd api
+bun install --ignore-scripts
+bun run dev
 ```
 
-Run `bun run android` or `bun run ios` again when a package with native code or `app.json` changes. If Android asks to let the app find nearby devices, press **Allow**. Without it, the app can't reach a music server on your computer.
+It runs at `http://localhost:3000`, with docs at `/docs`. `--ignore-scripts` skips the API's git hooks, which don't work from inside this repo.
 
----
+### 2. Run the app
 
-### 3. Building the App with EAS
+Create `app/.env` with the address of your API:
 
-To create a standalone build of the application for distribution, we use [Expo Application Services (EAS)](https://expo.dev/eas).
+```bash
+# On a phone, use your computer's Wi-Fi address. In the Android emulator, use http://10.0.2.2:3000
+EXPO_PUBLIC_API_URL=http://<your-computer-ip>:3000
+```
 
-1.  **Install the EAS CLI:**
-    If you don't have it installed, you can install it globally:
+Then build and open the app:
 
-    ```bash
-    npm install -g eas-cli
-    ```
+```bash
+cd app
+bun install
+bun run android   # or: bun run ios
+```
 
-2.  **Log in to your Expo account:**
+Expo Go doesn't work, because the player and storage use native code. After the first build, `bun start` is enough unless a native package or `app.json` changes. If Android asks to let the app find nearby devices, press **Allow** so it can reach the API on your computer.
 
-    ```bash
-    eas login
-    ```
+### 3. Deploy the API
 
-3.  **Configure the build:**
-    The `eas.json` file in the `app` directory is pre-configured for different build profiles.
+The API works on Cloudflare's free plan. See the steps in [`api/README.md`](api/README.md#deploying-to-cloudflare).
 
-4.  **Start the build:**
-    You can build for Android or iOS using the following commands from the `app` directory:
+### 4. Build the APK
 
-- **Android (APK):**
+The APK is built with Expo (EAS). See the steps in [`app/README.md`](app/README.md#building-the-apk).
 
-  ```bash
-  cd app
-  eas build --profile preview --platform android
-  ```
+## Older version
 
-- **iOS:**
-  ```bash
-  cd app
-  eas build --profile preview --platform ios
-  ```
+This [demo video](https://drive.google.com/file/d/10OKeSHLMlXPyfaHLYxBGllhsxfGG7vdy/view?usp=sharing) shows the app before it was rebuilt.
 
----
+## Credits and inspiration
 
-## Diagrams
+This project wouldn't exist without these. Thank you!
 
-### Audio Streaming Methods
+- **[jiosaavn-api](https://github.com/sumitkolhe/jiosaavn-api)** by [Sumit Kolhe](https://github.com/sumitkolhe): the code in `api/` is based on this project. It's used under the MIT License, and the original notice is kept in [`api/LICENSE`](api/LICENSE).
+- **[Hayasaka](https://github.com/himanshu8443/hayasaka)** by [himanshu8443](https://github.com/himanshu8443): the web music app that inspired this mobile app.
+- **[LRCLIB](https://lrclib.net)**: the free lyrics database the app uses.
 
-![Audio Streaming Methods](audio_streaming_methods.svg)
+## Disclaimer
 
-### HLS Streaming Workflow
+- **Educational use only.** This project was made to learn how to build a mobile app and an API. It isn't a commercial product, and it isn't meant for commercial use.
+- **Not official.** It isn't affiliated with, endorsed by or sponsored by JioSaavn, LRCLIB or any music label or artist. The JioSaavn API used here is unofficial and can stop working at any time.
+- **No music is distributed here.** This repository contains no songs, and the API doesn't store or host any. Audio and images load from JioSaavn's servers. Songs saved for offline listening stay on the user's own device.
+- **Rights belong to their owners.** All songs, lyrics, cover art, photos, names and trademarks, including those in the screenshots, belong to their respective owners.
+- **Your responsibility.** If you use this code, you are responsible for following the law and the terms of the services it connects to. Please support artists by using official music services.
 
-![HLS Streaming Workflow](hls_audio_streaming.svg)
+### Copyright and takedown requests
 
-### Client - Server Workflow
+If you own the rights to something here and want it removed, please get in touch and we'll take it down:
 
-![Client Server Workflow](hls_workflow_diagram.svg)
+- [Open an issue](https://github.com/tejasnasre/mini-music-app/issues/new) (issues are public, so leave out private contact details)
+- Send a direct message to [@tejasnasre on X](https://x.com/tejasnasre)
 
-## Approach and Project Structure
-
-### Backend
-
-The `backend` is a standard Node.js application using Express.js. It's responsible for serving artist and track metadata, as well as handling the streaming of audio content via HLS.
-
-- **`src/`**: Contains all the source code.
-- **`config/`**: Environment variable management.
-- **`data/`**: Static JSON files (`artists.json`, `tracks.json`) acting as a simple database.
-- **`routes/`**: Defines the API endpoints for different resources (artists, tracks, feed, HLS).
-- **`services/`**: Business logic for fetching and processing data.
-- **`temp/chunks/`**: Stores the pre-generated HLS (`.m3u8`, `.ts`) files for streaming.
-- **`utils/`**: Contains the `mp3tochunks.js` script used to convert MP3 files into HLS format.
-- **`index.ts`**: The main entry point for the Express server.
-
-### Frontend (App)
-
-The `app` is a React Native mobile application built with Expo and Expo Router for navigation. It consumes the API provided by the backend to display music and handle playback.
-
-- **`src/`**: Contains all the application source code.
-- **`app/`**: The main directory for the Expo Router, where file-based routing is defined.
-  - **`(app)/`**: The main application layout and screens (e.g., `index.tsx`, `player.tsx`).
-  - **`_layout.tsx`**: Defines the root layout for the app.
-- **`lib/`**: Contains API fetching logic and other utility functions.
-- **`store/`**: Global state management using Zustand for favorites, and the music player.
-- **`types/`**: TypeScript type definitions for data structures like `Track` and `Artist`.
-- **`global.css`**: Global stylesheet for Tailwind CSS (via Uniwind).
-
----
-
-## Key Decisions and Tradeoffs
-
-Based on the project's evolution, here are some of the key technical decisions and the tradeoffs involved:
-
-### Streaming Architecture: HTTP Range Requests → HLS
-
-- **Initial Approach**: The backend first implemented streaming using HTTP `Range` requests. This is a straightforward method for serving media, allowing the client to request parts of a file.
-- **Final Approach**: The architecture was later migrated to **HLS (HTTP Live Streaming)**.
-- **Tradeoff**: HLS is more complex, requiring a one-time `ffmpeg` process to segment audio files into `.ts` chunks and create `.m3u8` playlists. However, it offers significant advantages for a music app, including **adaptive bitrate streaming** (which adjusts quality based on network conditions), better client-side caching, and improved reliability on mobile networks. The current implementation simplifies the backend by pre-generating these files, making the server's job to just serve static content.
-
-### Data Storage: JSON Files vs. Database
-
-- **Decision**: The backend uses static JSON files (`artists.json`, `tracks.json`) located in the `src/data` directory to store metadata.
-- **Tradeoff**: This approach is simple, has zero setup cost, and is perfectly adequate for a small, fixed dataset, making the project easy to run locally. The tradeoff is a lack of scalability and dynamic content management. A full-fledged database (like PostgreSQL or MongoDB) would be necessary to handle a larger library of music, user data, and dynamic updates.
-
-### UI Component Library: HeroUI with Uniwind
-
-- **Decision**: The frontend uses `heroui-native`, a component library that leverages `uniwind` to enable Tailwind CSS-like styling in React Native.
-- **Tradeoff**: This provides a rapid development experience with a consistent, utility-first styling system. It avoids the need to write custom stylesheet objects for every component. The tradeoff is a dependency on a specific styling paradigm and library, and a potential learning curve for those unfamiliar with Tailwind CSS.
-
-### State Management: Zustand and Local Persistence
-
-- **Decision**: Global state for features like the music player and favorites is managed with Zustand. For persistence (e.g., saving favorite tracks), the app uses local storage (likely via `react-native-mmkv`).
-- **Tradeoff**: Zustand offers a simple and powerful way to manage state without the boilerplate of other libraries. Using local storage for persistence is fast and works offline. However, this data is not synced across devices. A complete solution would require a backend service to store user-specific data like favorites.
-
-## References
-
-- [HLS Audio Streaming in Node.js](https://medium.com/@sandipbasnet/hls-audio-streaming-in-node-js-f89501c86a21)
-- [Broadcasting and Streaming Live Audio Using Node.js, FFmpeg, React, and React Native](https://medium.com/@mustneerahmadr7/broadcasting-and-streaming-live-audio-using-node-js-ffmpeg-react-and-react-native-09604f0937f0)
+Please say what the content is, where it appears, and that you own the rights or act for the owner.
