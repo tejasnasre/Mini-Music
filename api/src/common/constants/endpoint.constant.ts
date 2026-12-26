@@ -10,6 +10,7 @@ export const Endpoints = {
     id: 'song.getDetails',
     link: 'webapi.get',
     suggestions: 'webradio.getSong',
+    recommendations: 'reco.getreco',
     lyrics: 'lyrics.getLyrics',
     station: 'webradio.createEntityStation'
   },

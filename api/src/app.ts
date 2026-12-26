@@ -1,5 +1,6 @@
 import { OpenAPIHono } from '@hono/zod-openapi'
 import { apiReference } from '@scalar/hono-api-reference'
+import { getRuntimeKey } from 'hono/adapter'
 import { compress } from 'hono/compress'
 import { cors } from 'hono/cors'
 import { logger } from 'hono/logger'
@@ -32,7 +33,8 @@ export class App {
 
   private initializeGlobalMiddlewares() {
     this.app.use(logger())
-    this.app.use(compress())
+    // Cloudflare compresses at its edge; doing it here too would use up the Worker's CPU limit
+    if (getRuntimeKey() !== 'workerd') this.app.use(compress())
     this.app.use(prettyJSON())
     this.app.use(cors())
   }
