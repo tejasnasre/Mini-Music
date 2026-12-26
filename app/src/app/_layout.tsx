@@ -1,51 +1,54 @@
 import { Stack } from "expo-router";
 import "../global.css";
-import { useFonts } from "expo-font";
-import * as SplashScreen from "expo-splash-screen";
-import { HeroUINativeProvider } from "heroui-native";
+import "@/lib/fonts";
+import { HeroUINativeProvider } from "heroui-native/provider";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaListener } from "react-native-safe-area-context";
 import { Uniwind } from "uniwind";
 import { useEffect, useRef } from "react";
 import TrackPlayer, { Event, PlayerCommand } from "@rntp/player";
+import { toast, ToastBridge } from "@/lib/toast";
+import { usePlayerStore } from "@/store/player";
 
-SplashScreen.preventAutoHideAsync();
+Uniwind.setTheme("dark");
+
+/** Bottom sheet as tall as its content. Kept in this stack so it opens above the tab bar. */
+const sheet = {
+  presentation: "formSheet",
+  sheetAllowedDetents: "fitToContents",
+  sheetCornerRadius: 28,
+  contentStyle: { backgroundColor: "#2d3037" },
+} as const;
 
 export default function RootLayout() {
   const playerSetupDoneRef = useRef(false);
 
-  const [loaded, error] = useFonts({
-    "OpenSans-Light": require("../../assets/fonts/Open_Sans/OpenSans-Light.ttf"),
-    "OpenSans-Regular": require("../../assets/fonts/Open_Sans/OpenSans-Regular.ttf"),
-    "OpenSans-Medium": require("../../assets/fonts/Open_Sans/OpenSans-Medium.ttf"),
-    "OpenSans-SemiBold": require("../../assets/fonts/Open_Sans/OpenSans-SemiBold.ttf"),
-    "OpenSans-Bold": require("../../assets/fonts/Open_Sans/OpenSans-Bold.ttf"),
-    "OpenSans-ExtraBold": require("../../assets/fonts/Open_Sans/OpenSans-ExtraBold.ttf"),
-  });
-
   useEffect(() => {
-    if (loaded || error) {
-      SplashScreen.hideAsync();
-    }
-  }, [loaded, error]);
+    const sub = TrackPlayer.addEventListener(Event.MediaItemTransition, ({ item }) => {
+      if (item?.mediaId) usePlayerStore.getState().onTrackChange(item.mediaId);
+    });
+    return () => sub.remove();
+  }, []);
 
   useEffect(() => {
     if (playerSetupDoneRef.current) return;
 
     // Mark early so Fast Refresh remounts don't double-init
     playerSetupDoneRef.current = true;
+    usePlayerStore.getState().dropStaleQueue();
 
     const playbackErrorSub = TrackPlayer.addEventListener(
       Event.PlaybackError,
       (event) => {
         console.error("[RNTP] PlaybackError:", event.code, event.message);
-      },
-    );
-
-    const playbackStateSub = TrackPlayer.addEventListener(
-      Event.PlaybackStateChanged,
-      (event) => {
-        console.log("[RNTP] PlaybackState:", event.state);
+        toast({
+          variant: "danger",
+          label: "Couldn't play this song",
+          description:
+            event.code === "network"
+              ? "Check your internet connection, then press play to try again."
+              : "Its audio file can't be opened. Try another song.",
+        });
       },
     );
 
@@ -54,8 +57,15 @@ export default function RootLayout() {
     // an uninitialised player, which silently breaks HLS playback.
     const setup = async () => {
       try {
-        await TrackPlayer.setupPlayer({ contentType: "music" });
-        console.log("[RNTP] setupPlayer success");
+        await TrackPlayer.setupPlayer({
+          contentType: "music",
+          // Played songs stay on the phone, oldest removed first. Its `preloading` option stays off:
+          // on Android it fills the memory buffer with the next song, and seeking then fails.
+          cache: { maxSizeBytes: 500 * 1024 * 1024 },
+          // Keeps Wi-Fi and the processor awake while streaming with the screen off
+          // Swiping the app away from recents stops the music and removes the notification
+          android: { wakeMode: "network", taskRemovedBehavior: "stop" },
+        });
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : String(err);
         // Expected on Fast Refresh / remount when already initialized.
@@ -75,7 +85,7 @@ export default function RootLayout() {
             PlayerCommand.Stop,
           ],
         });
-        console.log("[RNTP] commands configured");
+        usePlayerStore.getState().restoreModes();
       } catch (err: unknown) {
         console.error(
           "[RNTP] setCommands failed:",
@@ -88,11 +98,8 @@ export default function RootLayout() {
 
     return () => {
       playbackErrorSub.remove();
-      playbackStateSub.remove();
     };
   }, []);
-
-  if (!loaded && !error) return null;
 
   return (
     <GestureHandlerRootView className="flex-1">
@@ -100,7 +107,12 @@ export default function RootLayout() {
         <HeroUINativeProvider
           config={{ devInfo: { stylingPrinciples: false } }}
         >
-          <Stack screenOptions={{ headerShown: false }} />
+          <ToastBridge />
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="song-menu" options={sheet} />
+            <Stack.Screen name="download" options={sheet} />
+            <Stack.Screen name="confirm" options={sheet} />
+          </Stack>
         </HeroUINativeProvider>
       </SafeAreaListener>
     </GestureHandlerRootView>

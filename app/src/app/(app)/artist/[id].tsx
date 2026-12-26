@@ -1,446 +1,529 @@
 import {
   View,
   Text,
-  ScrollView,
   Pressable,
   TouchableOpacity,
   RefreshControl,
   Linking,
+  ActivityIndicator,
+  type NativeSyntheticEvent,
+  type NativeScrollEvent,
 } from "react-native";
 import { Image } from "expo-image";
 import { StatusBar } from "expo-status-bar";
-import { router, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
-import { useActiveMediaItem } from "@rntp/player";
-import { Ionicons } from "@expo/vector-icons";
-import { Button, Card, Spinner, useThemeColor } from "heroui-native";
+import { useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useIsPlaying } from "@rntp/player";
+import { Ionicons } from "@react-native-vector-icons/ionicons/static";
+import { useThemeColor } from "heroui-native/hooks";
 
 import { api } from "@/lib/api";
-import { formatTotalDuration } from "@/lib/artist";
+import { cap, compact } from "@/lib/format";
+import { openCollection, startPlayback } from "@/lib/nav";
+import { problemText, useBackOnline, useNeedsInternet } from "@/lib/network";
+import { closeScreen, openScreen } from "@/lib/screens";
 import { usePlayerStore } from "@/store/player";
-import type { ArtistProfile } from "@/types/artist";
+import { useFavoritesStore } from "@/store/favorites";
+import { CardRow, List } from "@/components/lists";
+import { LoadProblem } from "@/components/load-problem";
+import { ArtistSkeleton } from "@/components/skeletons";
+import { CoverCard, GradientBackground, RowCover, SongMenuButton } from "@/components/ui";
+import type { ArtistDetailResponse, ArtistProfile } from "@/types/artist";
+import type { Collection } from "@/types/collection";
 import type { Track } from "@/types/track";
 
-function TrackRow({
-  track,
-  index,
-  isActive,
-  onPress,
-}: {
-  track: Track;
-  index: number;
-  isActive: boolean;
-  onPress: () => void;
-}) {
-  const accentColor = useThemeColor("accent");
+const HERO_H = 380;
+const PREVIEW_COUNT = 5;
+
+function PlayingIcon() {
+  const isPlaying = useIsPlaying();
+  const accent = useThemeColor("accent");
+  return <Ionicons name={isPlaying ? "volume-high" : "pause"} size={16} color={accent} />;
+}
+
+function TrackRow({ track, index, onPress }: { track: Track; index: number; onPress: () => void }) {
+  const isActive = usePlayerStore((s) => s.currentTrack?.id === track.id);
+  const accent = useThemeColor("accent");
+  const liked = useFavoritesStore((s) => Boolean(s.tracks[track.id]));
+  const toggleFavorite = useFavoritesStore((s) => s.toggleFavorite);
+  const needsInternet = useNeedsInternet(track.id);
 
   return (
-    <Pressable onPress={onPress} className="mb-2.5">
-      <Card variant="secondary" className="flex-row items-center px-3.5 py-3">
-        <View className="w-8 items-center justify-center">
-          {isActive ? (
-            <Ionicons name="musical-note" size={16} color={accentColor} />
-          ) : (
-            <Text className="text-muted text-sm font-semibold">
-              {index + 1}
-            </Text>
-          )}
-        </View>
-
-        <View className="w-12 h-12 rounded-[10px] overflow-hidden ml-1">
-          <Image
-            source={{ uri: track.cover_image }}
-            style={{ width: 48, height: 48 }}
-            contentFit="cover"
-            transition={200}
-          />
-        </View>
-
-        <View className="flex-1 ml-3">
-          <Text
-            numberOfLines={1}
-            className={`text-sm font-semibold ${isActive ? "text-accent" : "text-foreground"}`}
-          >
-            {track.title}
-          </Text>
-          <View className="flex-row items-center mt-0.5">
-            <Text numberOfLines={1} className="text-muted text-xs font-regular">
-              {track.album}
-            </Text>
-            <Text className="text-muted text-xs font-regular opacity-50 mx-1">
-              ·
-            </Text>
-            <Text className="text-muted text-xs font-regular opacity-50">
-              {track.duration_formatted}
-            </Text>
-          </View>
-        </View>
-
-        {isActive && <View className="w-2 h-2 rounded-full bg-accent ml-2" />}
-      </Card>
+    <Pressable
+      onPress={onPress}
+      style={{ opacity: needsInternet ? 0.4 : 1 }}
+      className="flex-row items-center py-2 px-5"
+    >
+      <View className="w-6 items-center mr-2">
+        {isActive ? <PlayingIcon /> : <Text className="text-muted text-sm font-medium">{index + 1}</Text>}
+      </View>
+      <RowCover uri={track.cover_image} size={52} />
+      <View className="flex-1 ml-3">
+        <Text
+          numberOfLines={1}
+          className={`text-[15px] font-medium ${isActive ? "text-accent" : "text-foreground"}`}
+        >
+          {track.title}
+        </Text>
+        <Text numberOfLines={1} className="text-muted text-xs font-regular mt-0.5">
+          {track.album && track.album !== track.title ? `${track.album} · ` : ""}
+          {track.duration_formatted}
+        </Text>
+      </View>
+      <TouchableOpacity onPress={() => toggleFavorite(track)} hitSlop={8} className="px-2">
+        <Ionicons name={liked ? "heart" : "heart-outline"} size={20} color={liked ? accent : "#8b8e95"} />
+      </TouchableOpacity>
+      <SongMenuButton track={track} />
     </Pressable>
   );
 }
 
-function SocialButton({
-  icon,
-  label,
-  url,
-  color,
-}: {
-  icon: React.ComponentProps<typeof Ionicons>["name"];
-  label: string;
-  url: string | null;
-  color: string;
-}) {
-  if (!url) return null;
-
+function SectionHeader({ title, count }: { title: string; count?: number }) {
   return (
-    <TouchableOpacity
-      onPress={() => Linking.openURL(url)}
-      activeOpacity={0.75}
-      className="flex-row items-center gap-2.5 rounded-2xl bg-field-background px-4 py-3"
-    >
-      <Ionicons name={icon} size={18} color={color} />
-      <Text className="text-foreground text-xs font-semibold">{label}</Text>
-    </TouchableOpacity>
+    <View className="flex-row items-baseline justify-between mb-3 mt-8">
+      <Text className="text-foreground text-xl font-medium">{title}</Text>
+      {count ? <Text className="text-muted text-xs font-regular">{count}</Text> : null}
+    </View>
   );
 }
 
-function StatCard({
+function CollectionRow({ title, items }: { title: string; items: Collection[] }) {
+  if (items.length === 0) return null;
+  return (
+    <View>
+      <View className="px-5">
+        <SectionHeader title={title} count={items.length} />
+      </View>
+      <CardRow
+        data={items}
+        keyExtractor={(c) => c.id}
+        cardWidth={140}
+        lines={2}
+        renderItem={({ item: c }) => (
+          <CoverCard
+            size={140}
+            image={c.image}
+            title={c.name}
+            subtitle={c.subtitle}
+            onPress={() => openCollection(c)}
+          />
+        )}
+      />
+    </View>
+  );
+}
+
+function StatPill({
   icon,
   value,
   label,
 }: {
   icon: React.ComponentProps<typeof Ionicons>["name"];
-  value: string | number;
+  value: string;
   label: string;
 }) {
-  const accentColor = useThemeColor("accent");
+  const accent = useThemeColor("accent");
   return (
-    <View className="flex-1 rounded-2xl bg-field-background px-4 py-3.5">
-      <View className="flex-row items-center gap-2 mb-1.5">
-        <Ionicons name={icon} size={16} color={accentColor} />
-        <Text className="text-foreground text-lg font-bold">{value}</Text>
-      </View>
-      <Text className="text-muted text-xs font-regular">{label}</Text>
+    <View className="flex-1 rounded-2xl bg-white/10 px-3 py-3 items-center">
+      <Ionicons name={icon} size={16} color={accent} />
+      <Text className="text-foreground text-base font-bold mt-1">{value}</Text>
+      <Text className="text-muted text-[11px] font-regular">{label}</Text>
     </View>
   );
 }
 
-function ArtistAvatarFallback({ iconSize = 40 }: { iconSize?: number }) {
-  return (
-    <View className="flex-1 items-center justify-center bg-accent/15">
-      <Ionicons name="person" size={iconSize} color="#ffffff" />
-    </View>
-  );
-}
-
-export default function ArtistProfileScreen() {
+export default function ArtistScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const artistId = Array.isArray(id) ? id[0] : id;
+  // A new artist starts from a clean page
+  return <ArtistProfilePage key={id} artistId={id} />;
+}
 
+function ArtistProfilePage({ artistId }: { artistId: string }) {
   const accentColor = useThemeColor("accent");
   const mutedColor = useThemeColor("muted");
-  const { playTrack, trackMap } = usePlayerStore();
-  const activeItem = useActiveMediaItem();
-
-  const currentTrack = activeItem?.mediaId
-    ? (trackMap[activeItem.mediaId] ?? null)
-    : null;
-
-  const [artist, setArtist] = useState<ArtistProfile | null>(null);
-  const [tracks, setTracks] = useState<Track[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [data, setData] = useState<ArtistDetailResponse | null>(null);
+  const [loading, setLoading] = useState(Boolean(artistId));
+  const [error, setError] = useState<string | null>(artistId ? null : "Artist not found.");
   const [refreshing, setRefreshing] = useState(false);
-  const [coverImageFailed, setCoverImageFailed] = useState(false);
-  const [artistImageFailed, setArtistImageFailed] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
 
-  const loadArtist = useCallback(async () => {
-    if (!artistId) {
-      setError("Artist not found.");
-      setLoading(false);
-      return;
-    }
+  // song list: curated top songs first, then paginated full catalogue
+  const [expanded, setExpanded] = useState(false);
+  const [extra, setExtra] = useState<Track[]>([]);
+  const [page, setPage] = useState(0);
+  const [catalogTotal, setCatalogTotal] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
 
-    try {
-      setError(null);
-      setCoverImageFailed(false);
-      setArtistImageFailed(false);
-      const data = await api.getArtist(artistId);
-      setArtist(data.artist);
-      setTracks(data.tracks);
-    } catch {
-      setError("Couldn't load this artist. Check that the backend is running.");
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [artistId]);
+  const [bioOpen, setBioOpen] = useState(false);
+  const [solidBar, setSolidBar] = useState(false);
+  const solidRef = useRef(false);
+  // only the newest request counts
+  const requestRef = useRef(0);
+
+  const loadArtist = useCallback(
+    (fresh = false) => {
+      if (!artistId) return;
+      const req = ++requestRef.current;
+      api
+        .getArtist(artistId, fresh)
+        .then(
+          (res) => {
+            if (req !== requestRef.current) return;
+            setError(null);
+            setData(res);
+            setImageFailed(false);
+            setExpanded(false);
+            setExtra([]);
+            setPage(0);
+            setCatalogTotal(0);
+            setBioOpen(false);
+          },
+          () => {
+            if (req !== requestRef.current) return;
+            setError(problemText());
+          },
+        )
+        .finally(() => {
+          if (req !== requestRef.current) return;
+          setLoading(false);
+          setRefreshing(false);
+        });
+    },
+    [artistId],
+  );
 
   useEffect(() => {
-    setLoading(true);
     loadArtist();
   }, [loadArtist]);
 
-  const handleRefresh = () => {
-    setRefreshing(true);
-    loadArtist();
+  useBackOnline(
+    useCallback(() => {
+      if (error) loadArtist();
+    }, [error, loadArtist]),
+  );
+
+  const artist: ArtistProfile | null = data?.artist ?? null;
+  const top = data?.tracks ?? [];
+  // Each song once: the full catalogue repeats the top songs
+  const allTracks = [...new Map([...top, ...extra].map((t) => [t.id, t])).values()];
+  const shown = expanded ? allTracks : top.slice(0, PREVIEW_COUNT);
+  const canLoadMore =
+    expanded && (catalogTotal === 0 || allTracks.length < catalogTotal) && extra.length < 200;
+
+  const loadMore = async () => {
+    if (!artistId || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const r = await api.getArtistSongs(artistId, page);
+      setExtra((prev) => [...prev, ...r.tracks]);
+      setPage((p) => p + 1);
+      setCatalogTotal(r.total);
+      if (r.tracks.length === 0) setCatalogTotal(allTracks.length);
+    } catch {
+      // keep the list we have; the button stays so the user can retry
+    } finally {
+      setLoadingMore(false);
+    }
   };
 
-  const handlePlayTrack = (track: Track) => {
-    playTrack(track, tracks.length > 0 ? tracks : [track]);
-    router.push("/(app)/player");
+  const handleShowMore = () => {
+    if (!expanded) {
+      setExpanded(true);
+      if (top.length <= PREVIEW_COUNT && extra.length === 0) void loadMore();
+      return;
+    }
+    void loadMore();
   };
 
-  const handlePlayAll = () => {
-    if (tracks.length === 0) return;
-    playTrack(tracks[0], tracks);
-    router.push("/(app)/player");
+  const playAll = () => {
+    if (top.length === 0) return;
+    startPlayback(top[0], allTracks);
   };
 
-  const handleShuffle = () => {
-    if (tracks.length === 0) return;
-    const shuffled = [...tracks].sort(() => Math.random() - 0.5);
-    playTrack(shuffled[0], shuffled);
-    router.push("/(app)/player");
+  const shuffle = () => {
+    if (top.length === 0) return;
+    const shuffled = [...allTracks].sort(() => Math.random() - 0.5);
+    void usePlayerStore.getState().playTrack(shuffled[0], shuffled);
+    openScreen("/(app)/player");
   };
 
-  useEffect(() => {
-    setCoverImageFailed(false);
-    setArtistImageFailed(false);
-  }, [artist?.image, artist?.cover_image]);
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const solid = e.nativeEvent.contentOffset.y > HERO_H - 120;
+    if (solid !== solidRef.current) {
+      solidRef.current = solid;
+      setSolidBar(solid);
+    }
+  };
 
-  const stats = artist?.stats;
+  const heroUri = artist?.cover_image || artist?.image || null;
+  const meta = artist
+    ? [
+        artist.role ? cap(artist.role) : cap(artist.type),
+        artist.languages?.[0] ? cap(artist.languages[0]) : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
 
   return (
     <View className="flex-1 bg-background">
       <StatusBar style="light" />
 
-      <View className="absolute top-0 left-0 right-0 z-10 flex-row items-center justify-between px-5 pt-safe-offset-2">
+      <View
+        className={`absolute top-0 left-0 right-0 z-10 flex-row items-center px-5 pb-2 pt-safe-offset-2 ${solidBar ? "bg-background" : ""}`}
+      >
         <TouchableOpacity
-          onPress={() => router.back()}
+          onPress={() => closeScreen()}
           activeOpacity={0.8}
           className="w-10 h-10 rounded-full bg-black/40 items-center justify-center"
         >
           <Ionicons name="chevron-back" size={22} color="#fff" />
         </TouchableOpacity>
+        {solidBar && artist ? (
+          <Text numberOfLines={1} className="flex-1 text-foreground text-base font-bold mx-3">
+            {artist.name}
+          </Text>
+        ) : (
+          <View className="flex-1" />
+        )}
+        {solidBar && top.length > 0 ? (
+          <TouchableOpacity
+            onPress={playAll}
+            activeOpacity={0.8}
+            className="w-10 h-10 rounded-full bg-accent items-center justify-center"
+          >
+            <Ionicons name="play" size={18} color="#fff" style={{ marginLeft: 2 }} />
+          </TouchableOpacity>
+        ) : null}
       </View>
 
-      {loading && (
-        <View className="flex-1 items-center justify-center gap-4">
-          <Spinner size="lg" color="default" />
-          <Text className="text-muted text-sm font-regular">
-            Loading artist…
-          </Text>
-        </View>
-      )}
+      {loading && <ArtistSkeleton heroHeight={HERO_H} />}
 
       {!loading && error && (
-        <View className="flex-1 items-center justify-center px-8">
-          <View className="w-20 h-20 rounded-full bg-field-background items-center justify-center mb-5">
-            <Ionicons name="person-outline" size={36} color={mutedColor} />
-          </View>
-          <Text className="text-foreground text-xl font-bold text-center">
-            Artist unavailable
-          </Text>
-          <Text className="text-muted text-sm font-regular text-center mt-2 leading-5">
-            {error}
-          </Text>
-          <Button
-            variant="primary"
-            className="mt-8"
-            onPress={() => {
+        <View className="flex-1 justify-center pb-16">
+          <LoadProblem
+            title="Artist unavailable"
+            text={error}
+            onRetry={() => {
               setLoading(true);
               loadArtist();
             }}
-          >
-            <Button.Label>Retry</Button.Label>
-          </Button>
+          />
         </View>
       )}
 
-      {!loading && artist && (
-        <ScrollView
-          showsVerticalScrollIndicator={false}
+      {!loading && artist && data && (
+        <List
+          data={shown}
+          keyExtractor={(t) => t.id}
+          estimatedItemSize={68}
+          contentContainerStyle={{ paddingHorizontal: 0 }}
+          onScroll={onScroll}
+          scrollEventThrottle={32}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={handleRefresh}
+              onRefresh={() => {
+                setRefreshing(true);
+                loadArtist(true);
+              }}
               tintColor={accentColor}
+              progressViewOffset={60}
             />
           }
-        >
-          <View className="h-56 bg-field-background">
-            {artist.cover_image && !coverImageFailed ? (
-              <Image
-                source={{ uri: artist.cover_image }}
-                style={{ width: "100%", height: "100%" }}
-                contentFit="cover"
-                transition={300}
-                onError={() => setCoverImageFailed(true)}
-              />
-            ) : (
-              <View className="flex-1 items-center justify-center bg-accent/15">
-                <Ionicons name="musical-notes" size={48} color={accentColor} />
-              </View>
-            )}
-          </View>
-
-          <View className="px-6">
-            <View className="-mt-14 mb-3">
-              <View className="w-25 h-25 rounded-full overflow-hidden border-[3px] border-background bg-field-background">
-                {artist.image && !artistImageFailed ? (
+          renderItem={({ item, index }) => (
+            <TrackRow track={item} index={index} onPress={() => startPlayback(item, allTracks)} />
+          )}
+          ListEmptyComponent={
+            <View className="mx-5 items-center py-10 rounded-3xl bg-field-background">
+              <Ionicons name="musical-notes-outline" size={36} color={mutedColor} />
+              <Text className="text-muted text-sm font-regular mt-3">No songs for this artist yet.</Text>
+            </View>
+          }
+          ListHeaderComponent={
+            <>
+              {/* Hero */}
+              <View style={{ height: HERO_H }} className="bg-field-background justify-end">
+                {heroUri && !imageFailed ? (
                   <Image
-                    source={{ uri: artist.image }}
-                    style={{ width: "100%", height: "100%" }}
+                    source={{ uri: heroUri }}
+                    style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
                     contentFit="cover"
                     transition={300}
-                    onError={() => setArtistImageFailed(true)}
+                    onError={() => setImageFailed(true)}
                   />
                 ) : (
-                  <ArtistAvatarFallback iconSize={36} />
+                  <View className="absolute inset-0 items-center justify-center bg-accent/15">
+                    <Ionicons name="person" size={64} color={accentColor} />
+                  </View>
                 )}
-              </View>
-            </View>
-
-            <View className="mb-1">
-              <View className="flex-row items-center gap-1.5">
-                <Text
-                  numberOfLines={2}
-                  className="text-foreground text-2xl font-extraBold shrink"
-                >
-                  {artist.name}
-                </Text>
-                {artist.verified && (
-                  <Ionicons
-                    name="checkmark-circle"
-                    size={20}
-                    color={accentColor}
-                  />
-                )}
-              </View>
-              <Text className="text-muted text-sm font-regular mt-0.5">
-                {artist.type}
-                {artist.country ? ` · ${artist.country}` : ""}
-              </Text>
-            </View>
-
-            <View className="flex-row flex-wrap gap-2 mt-4">
-              {artist.genres.map((genre) => (
-                <View
-                  key={genre}
-                  className="rounded-full bg-accent/12 px-3.5 py-1.5"
-                >
-                  <Text className="text-accent text-xs font-semibold">
-                    {genre}
+                <GradientBackground colors={["#23262c00", "#23262c55", "#23262cb0"]} />
+                <View className="px-6 pb-14">
+                  <View className="flex-row items-center gap-2">
+                    <Text
+                      numberOfLines={2}
+                      className="text-white text-5xl font-semibold shrink"
+                      style={{ letterSpacing: -1.5, lineHeight: 58 }}
+                    >
+                      {artist.name}
+                    </Text>
+                    {artist.verified && <Ionicons name="checkmark-circle" size={22} color="#ebc173" />}
+                  </View>
+                  <Text className="text-white/80 text-sm font-regular mt-1">
+                    {meta}
+                    {artist.followers ? `${meta ? " · " : ""}${compact(artist.followers)} followers` : ""}
                   </Text>
                 </View>
-              ))}
-            </View>
-
-            <Text className="text-muted text-sm font-regular leading-5.5 mt-4">
-              {artist.bio}
-            </Text>
-
-            {tracks.length > 0 && (
-              <View className="flex-row gap-3 mt-5">
-                <Button
-                  variant="primary"
-                  className="flex-1"
-                  onPress={handlePlayAll}
-                >
-                  <Ionicons name="play" size={16} color="#000" />
-                  <Button.Label>Play All</Button.Label>
-                </Button>
-                <Button
-                  variant="secondary"
-                  className="flex-1"
-                  onPress={handleShuffle}
-                >
-                  <Ionicons name="shuffle" size={16} color={accentColor} />
-                  <Button.Label>Shuffle</Button.Label>
-                </Button>
               </View>
-            )}
 
-            {stats && (
-              <View className="flex-row gap-3 mt-5">
-                <StatCard
-                  icon="disc"
-                  value={stats.track_count}
-                  label={stats.track_count === 1 ? "Track" : "Tracks"}
-                />
-                <StatCard
-                  icon="time-outline"
-                  value={formatTotalDuration(stats.total_duration)}
-                  label="Total playtime"
-                />
+              <View
+                className="-mt-9 bg-background px-5 pt-6"
+                style={{ borderTopLeftRadius: 36, borderTopRightRadius: 36 }}
+              >
+                {/* Actions */}
+                {top.length > 0 && (
+                  <View className="flex-row gap-3">
+                    <TouchableOpacity
+                      onPress={playAll}
+                      activeOpacity={0.85}
+                      className="flex-1 h-12 rounded-full bg-accent flex-row items-center justify-center gap-2"
+                    >
+                      <Ionicons name="play" size={18} color="#fff" />
+                      <Text className="text-accent-foreground text-sm font-semibold">Play</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={shuffle}
+                      activeOpacity={0.85}
+                      className="flex-1 h-12 rounded-full bg-white/10 flex-row items-center justify-center gap-2"
+                    >
+                      <Ionicons name="shuffle" size={18} color="#fff" />
+                      <Text className="text-foreground text-sm font-semibold">Shuffle</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+
+                {/* Stats */}
+                {artist.followers || artist.fans || artist.languages?.length ? (
+                  <View className="flex-row gap-3 mt-4">
+                    {artist.followers ? (
+                      <StatPill icon="people-outline" value={compact(artist.followers)} label="Followers" />
+                    ) : null}
+                    {artist.fans ? (
+                      <StatPill icon="heart-outline" value={compact(artist.fans)} label="Fans" />
+                    ) : null}
+                    {artist.languages?.length ? (
+                      <StatPill
+                        icon="language-outline"
+                        value={String(artist.languages.length)}
+                        label="Languages"
+                      />
+                    ) : null}
+                  </View>
+                ) : null}
+
+                {/* Songs */}
+                <SectionHeader title="Popular songs" count={catalogTotal || undefined} />
               </View>
-            )}
-
-            {(artist.socials.youtube ||
-              artist.socials.spotify ||
-              artist.socials.instagram) && (
-              <View className="flex-row flex-wrap gap-2.5 mt-5">
-                <SocialButton
-                  icon="logo-youtube"
-                  label="YouTube"
-                  url={artist.socials.youtube}
-                  color="#FF0000"
-                />
-                <SocialButton
-                  icon="musical-notes"
-                  label="Spotify"
-                  url={artist.socials.spotify}
-                  color="#1DB954"
-                />
-                <SocialButton
-                  icon="logo-instagram"
-                  label="Instagram"
-                  url={artist.socials.instagram}
-                  color="#E4405F"
-                />
+            </>
+          }
+          ListFooterComponent={
+            <>
+              <View className="px-5">
+                {!expanded || canLoadMore ? (
+                  <TouchableOpacity
+                    onPress={handleShowMore}
+                    disabled={loadingMore}
+                    activeOpacity={0.8}
+                    className="mt-2 h-11 rounded-full bg-white/10 items-center justify-center flex-row gap-2"
+                  >
+                    {loadingMore ? (
+                      <ActivityIndicator size="small" color={accentColor} />
+                    ) : (
+                      <Text className="text-foreground text-sm font-semibold">
+                        {expanded ? "Load more songs" : "Show more"}
+                      </Text>
+                    )}
+                  </TouchableOpacity>
+                ) : null}
               </View>
-            )}
 
-            <View className="flex-row items-center gap-2 mt-8 mb-4">
-              <Ionicons name="musical-notes" size={20} color={accentColor} />
-              <Text className="text-foreground text-lg font-bold">
-                Popular tracks
-              </Text>
-              <Text className="text-muted text-xs font-regular ml-auto">
-                {tracks.length} {tracks.length === 1 ? "track" : "tracks"}
-              </Text>
-            </View>
+              {/* Horizontal sections */}
+              <CollectionRow title="Albums" items={data.albums} />
+              <CollectionRow title="Singles & EPs" items={data.singles} />
 
-            {tracks.length === 0 ? (
-              <View className="items-center py-10 rounded-3xl bg-field-background">
-                <Ionicons
-                  name="musical-notes-outline"
-                  size={36}
-                  color={mutedColor}
-                />
-                <Text className="text-muted text-sm font-regular mt-3">
-                  No tracks for this artist yet.
-                </Text>
-              </View>
-            ) : (
-              tracks.map((track, index) => (
-                <TrackRow
-                  key={track.id}
-                  track={track}
-                  index={index}
-                  isActive={currentTrack?.id === track.id}
-                  onPress={() => handlePlayTrack(track)}
-                />
-              ))
-            )}
-          </View>
+              {data.similar.length > 0 && (
+                <View>
+                  <View className="px-5">
+                    <SectionHeader title="Fans also like" />
+                  </View>
+                  <CardRow
+                    data={data.similar}
+                    keyExtractor={(a) => a.id}
+                    cardWidth={110}
+                    lines={1}
+                    renderItem={({ item: a }) => (
+                      <CoverCard
+                        size={110}
+                        round
+                        image={a.image ?? ""}
+                        title={a.name}
+                        onPress={() => openScreen({ pathname: "/(app)/artist/[id]", params: { id: a.id } })}
+                      />
+                    )}
+                  />
+                </View>
+              )}
 
-          <View className="h-safe-offset-8" />
-        </ScrollView>
+              {/* About */}
+              {artist.bio || artist.born || artist.wiki || artist.languages?.length ? (
+                <View className="px-5">
+                  <SectionHeader title="About" />
+                  {artist.bio ? (
+                    <Pressable onPress={() => setBioOpen((v) => !v)}>
+                      <Text
+                        numberOfLines={bioOpen ? undefined : 4}
+                        className="text-muted text-sm font-regular leading-6"
+                      >
+                        {artist.bio}
+                      </Text>
+                      <Text className="text-accent text-sm font-semibold mt-2">
+                        {bioOpen ? "Show less" : "Read more"}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+
+                  {artist.born ? (
+                    <View className="flex-row items-center gap-2 mt-4">
+                      <Ionicons name="calendar-outline" size={16} color={mutedColor} />
+                      <Text className="text-muted text-sm font-regular">Born {artist.born}</Text>
+                    </View>
+                  ) : null}
+
+                  {artist.languages?.length ? (
+                    <View className="flex-row flex-wrap gap-2 mt-4">
+                      {artist.languages.map((l) => (
+                        <View key={l} className="rounded-full bg-white/10 px-3 py-1.5">
+                          <Text className="text-foreground text-xs font-medium">{cap(l)}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
+
+                  {artist.wiki ? (
+                    <TouchableOpacity
+                      onPress={() => void Linking.openURL(artist.wiki as string)}
+                      activeOpacity={0.8}
+                      className="self-start flex-row items-center gap-2 rounded-full bg-white/10 px-4 py-2.5 mt-4"
+                    >
+                      <Ionicons name="globe-outline" size={16} color="#fff" />
+                      <Text className="text-foreground text-xs font-semibold">Wikipedia</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              ) : null}
+            </>
+          }
+        />
       )}
     </View>
   );

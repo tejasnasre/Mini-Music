@@ -6,14 +6,15 @@
     "orientation": "portrait",
     "icon": "./assets/images/adaptive-icon.png",
     "scheme": "mini-music",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "ios": {
-      "icon": "./assets/images/adaptive-icon.png"
+      "icon": "./assets/images/adaptive-icon.png",
+      "bundleIdentifier": "com.tejasnasre.minimusic"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#FAF7F4"
+        "backgroundColor": "#ffffff"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.tejasnasre.minimusic"
@@ -27,7 +28,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FAF7F4",
+          "backgroundColor": "#23262c",
           "image": "./assets/images/splash-icon-light.png",
           "imageWidth": 250
         }
@@ -36,49 +37,30 @@
         "expo-font",
         {
           "fonts": [
-            "./assets/fonts/Open_Sans/OpenSans-Regular.ttf",
-            "./assets/fonts/Open_Sans/OpenSans-Light.ttf",
-            "./assets/fonts/Open_Sans/OpenSans-Medium.ttf",
-            "./assets/fonts/Open_Sans/OpenSans-SemiBold.ttf",
-            "./assets/fonts/Open_Sans/OpenSans-Bold.ttf",
-            "./assets/fonts/Open_Sans/OpenSans-ExtraBold.ttf"
-          ],
+            "./assets/fonts/Inter/Inter24pt-Regular.ttf",
+            "./assets/fonts/Inter/Inter24pt-Medium.ttf",
+            "./assets/fonts/Inter/Inter24pt-SemiBold.ttf",
+            "./assets/fonts/Inter/Inter24pt-Bold.ttf"
+          ]
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
           "android": {
-            "fonts": [
-              {
-                "fontFamily": "Open Sans",
-                "fontDefinitions": [
-                  {
-                    "path": "./assets/fonts/Open_Sans/OpenSans-Regular.ttf",
-                    "weight": 400
-                  },
-                  {
-                    "path": "./assets/fonts/Open_Sans/OpenSans-Light.ttf",
-                    "weight": 300
-                  },
-                  {
-                    "path": "./assets/fonts/Open_Sans/OpenSans-Medium.ttf",
-                    "weight": 500
-                  },
-                  {
-                    "path": "./assets/fonts/Open_Sans/OpenSans-SemiBold.ttf",
-                    "weight": 600
-                  },
-                  {
-                    "path": "./assets/fonts/Open_Sans/OpenSans-Bold.ttf",
-                    "weight": 700
-                  },
-                  {
-                    "path": "./assets/fonts/Open_Sans/OpenSans-ExtraBold.ttf",
-                    "weight": 800
-                  }
-                ]
-              }
-            ]
+            "buildArchs": [
+              "arm64-v8a",
+              "armeabi-v7a"
+            ],
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
           }
         }
       ],
-      "./plugins/withHlsSupport"
+      "expo-image",
+      "expo-web-browser",
+      "expo-status-bar",
+      "@react-native-vector-icons/ionicons"
     ],
     "experiments": {
       "typedRoutes": true,

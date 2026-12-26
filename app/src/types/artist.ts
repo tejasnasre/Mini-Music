@@ -1,4 +1,5 @@
 import type { Track } from "./track";
+import type { Collection } from "./collection";
 
 export interface ArtistSocials {
   youtube: string | null;
@@ -25,6 +26,12 @@ export interface ArtistProfile {
   verified: boolean;
   socials: ArtistSocials;
   stats?: ArtistStats;
+  followers?: number;
+  fans?: number;
+  born?: string | null;
+  wiki?: string | null;
+  role?: string | null;
+  languages?: string[];
 }
 
 export interface ArtistsResponse {
@@ -36,4 +43,7 @@ export interface ArtistDetailResponse {
   artist: ArtistProfile;
   tracks: Track[];
   total: number;
+  albums: Collection[];
+  singles: Collection[];
+  similar: ArtistProfile[];
 }

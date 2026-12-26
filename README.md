@@ -84,7 +84,15 @@ The frontend is a React Native application built with Expo.
       bun run web
       ```
 
-This will start the Expo development server and launch the app in the selected environment. If you're running on a mobile device, you'll need the Expo Go app installed.
+The Android and iOS commands build a **development build** (`expo-dev-client`) and install it. Expo Go doesn't work, because the music player and storage use native code.
+
+After that first build, starting the development server is enough:
+
+```bash
+bun start
+```
+
+Run `bun run android` or `bun run ios` again when a package with native code or `app.json` changes. If Android asks to let the app find nearby devices, press **Allow**. Without it, the app can't reach a music server on your computer.
 
 ---
 
@@ -162,10 +170,9 @@ The `app` is a React Native mobile application built with Expo and Expo Router f
 - **`src/`**: Contains all the application source code.
 - **`app/`**: The main directory for the Expo Router, where file-based routing is defined.
   - **`(app)/`**: The main application layout and screens (e.g., `index.tsx`, `player.tsx`).
-  - **`(auth)/`**: Authentication-related screens.
   - **`_layout.tsx`**: Defines the root layout for the app.
 - **`lib/`**: Contains API fetching logic and other utility functions.
-- **`store/`**: Global state management using Zustand for authentication, favorites, and the music player.
+- **`store/`**: Global state management using Zustand for favorites, and the music player.
 - **`types/`**: TypeScript type definitions for data structures like `Track` and `Artist`.
 - **`global.css`**: Global stylesheet for Tailwind CSS (via Uniwind).
 
