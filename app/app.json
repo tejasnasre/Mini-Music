@@ -60,7 +60,8 @@
       "expo-image",
       "expo-web-browser",
       "expo-status-bar",
-      "@react-native-vector-icons/ionicons"
+      "@react-native-vector-icons/ionicons",
+      "expo-observe"
     ],
     "experiments": {
       "typedRoutes": true,

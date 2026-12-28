@@ -10,6 +10,7 @@ import {
 import { Image } from "expo-image";
 import { StatusBar } from "expo-status-bar";
 import { useFocusEffect } from "expo-router";
+import { ObserveInteractiveMarker } from "expo-observe";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Ionicons } from "@react-native-vector-icons/ionicons/static";
 import { Spinner } from "heroui-native/spinner";
@@ -338,6 +339,8 @@ export default function Home() {
   return (
     <View className="flex-1 bg-background">
       <StatusBar style="light" />
+      {/* Ready once the feed, or the message that it couldn't load, takes the skeleton's place */}
+      {!showSkeleton && <ObserveInteractiveMarker />}
 
       <ScrollView
         showsVerticalScrollIndicator={false}

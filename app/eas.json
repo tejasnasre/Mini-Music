@@ -1,6 +1,6 @@
 {
   "cli": {
-    "version": ">= 18.0.1",
+    "version": ">= 28.3.0",
     "appVersionSource": "remote"
   },
   "build": {
@@ -22,8 +22,13 @@
     "production": {
       "environment": "production",
       "autoIncrement": true,
+      "uploadSourceMaps": true,
       "android": {
-        "buildType": "apk"
+        "buildType": "apk",
+        "uploadDebugSymbols": true
+      },
+      "ios": {
+        "uploadDebugSymbols": true
       }
     }
   },

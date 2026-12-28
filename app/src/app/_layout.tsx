@@ -1,16 +1,21 @@
 import { Stack } from "expo-router";
 import "../global.css";
 import "@/lib/fonts";
+import { Observe, ObserveRoot } from "expo-observe";
 import { HeroUINativeProvider } from "heroui-native/provider";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaListener } from "react-native-safe-area-context";
 import { Uniwind } from "uniwind";
 import { useEffect, useRef } from "react";
 import TrackPlayer, { Event, PlayerCommand } from "@rntp/player";
+import { CrashScreen } from "@/components/crash-screen";
 import { toast, ToastBridge } from "@/lib/toast";
 import { usePlayerStore } from "@/store/player";
 
 Uniwind.setTheme("dark");
+
+// Has to run before any screen opens. Each call replaces the whole configuration, so keep it to this one.
+Observe.configure({ integrations: { "expo-router": true } });
 
 /** Bottom sheet as tall as its content. Kept in this stack so it opens above the tab bar. */
 const sheet = {
@@ -102,19 +107,21 @@ export default function RootLayout() {
   }, []);
 
   return (
-    <GestureHandlerRootView className="flex-1">
-      <SafeAreaListener onChange={({ insets }) => Uniwind.updateInsets(insets)}>
-        <HeroUINativeProvider
-          config={{ devInfo: { stylingPrinciples: false } }}
-        >
-          <ToastBridge />
-          <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="song-menu" options={sheet} />
-            <Stack.Screen name="download" options={sheet} />
-            <Stack.Screen name="confirm" options={sheet} />
-          </Stack>
-        </HeroUINativeProvider>
-      </SafeAreaListener>
-    </GestureHandlerRootView>
+    <ObserveRoot errorBoundaryFallback={({ resetError }) => <CrashScreen onRetry={resetError} />}>
+      <GestureHandlerRootView className="flex-1">
+        <SafeAreaListener onChange={({ insets }) => Uniwind.updateInsets(insets)}>
+          <HeroUINativeProvider
+            config={{ devInfo: { stylingPrinciples: false } }}
+          >
+            <ToastBridge />
+            <Stack screenOptions={{ headerShown: false }}>
+              <Stack.Screen name="song-menu" options={sheet} />
+              <Stack.Screen name="download" options={sheet} />
+              <Stack.Screen name="confirm" options={sheet} />
+            </Stack>
+          </HeroUINativeProvider>
+        </SafeAreaListener>
+      </GestureHandlerRootView>
+    </ObserveRoot>
   );
 }
